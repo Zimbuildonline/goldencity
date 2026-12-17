@@ -14,7 +14,7 @@ body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-ser
 header.app{background:var(--navy);color:#fff;padding:12px 16px;display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:5}
 header.app h1{font-size:17px;margin:0;flex:1}
 nav{display:flex;background:#fff;border-bottom:1px solid var(--line);position:sticky;top:46px;z-index:4}
-nav button{flex:1;border:0;background:none;padding:13px 6px;font-size:14px;font-weight:600;color:var(--muted);border-bottom:3px solid transparent}
+nav button{flex:1;border:0;background:none;padding:13px 2px;font-size:13px;font-weight:600;color:var(--muted);border-bottom:3px solid transparent}
 nav button.on{color:var(--navy);border-bottom-color:var(--orange)}
 main{max-width:860px;margin:0 auto;padding:14px}
 .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:14px}
@@ -52,6 +52,8 @@ input:focus,textarea:focus,select:focus{outline:2px solid var(--orange);border-c
 .hide{display:none!important}
 .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#111;color:#fff;padding:11px 18px;border-radius:30px;font-size:14px;z-index:99;opacity:0;transition:.3s;pointer-events:none}
 .toast.show{opacity:1}
+.prow{display:flex;gap:6px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+.prow span{flex:2;font-size:14px}.prow input{flex:1;padding:8px;max-width:110px}.prow button{border:0;background:none;color:var(--red);font-size:20px;padding:4px 8px}
 .chk{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:14px}
 .chk input{width:auto}
 
@@ -106,6 +108,7 @@ table.p-items{width:100%;border-collapse:collapse}
 <nav>
  <button id="tNew" class="on" onclick="go('edit',true)">➕ New</button>
  <button id="tList" onclick="go('list')">📄 Saved</button>
+ <button id="tCust" onclick="go('customers')">👥 Customers</button>
  <button id="tSet" onclick="go('settings')">⚙️ Settings</button>
 </nav>
 <main>
@@ -183,6 +186,26 @@ table.p-items{width:100%;border-collapse:collapse}
  <div id="preview"></div>
 </section>
 
+<!-- ===== CUSTOMERS ===== -->
+<section id="vCustomers" class="hide">
+ <div class="card">
+  <h2>Customers (<span id="cCount">0</span>)</h2>
+  <div class="btns">
+   <button class="btn o hide" id="btnPick" style="flex:1" onclick="pickContacts()">📱 Import from phone contacts</button>
+   <button class="btn l" style="flex:1" onclick="$('vcfFile').click()">📇 Import contacts file (.vcf)</button>
+   <input type="file" id="vcfFile" accept=".vcf,text/vcard,text/x-vcard" class="hide" onchange="importVcf(this)">
+  </div>
+  <p id="pickHelp" style="font-size:12px;color:var(--muted);margin:8px 0 0"></p>
+ </div>
+ <div class="card">
+  <h2>Add customer</h2>
+  <div class="row"><input id="ncName" placeholder="Name *" style="flex:2"><input id="ncPhone" type="tel" placeholder="Phone"></div>
+  <button class="btn l" style="width:100%;margin-top:8px" onclick="addCustomer()">+ Add customer</button>
+ </div>
+ <input id="cSearch" placeholder="🔍 Search name or phone..." oninput="renderCustomers()">
+ <div class="list" id="cList" style="margin-top:10px"></div>
+</section>
+
 <!-- ===== SETTINGS ===== -->
 <section id="vSettings" class="hide">
  <div class="card">
@@ -207,6 +230,14 @@ table.p-items{width:100%;border-collapse:collapse}
   <br><button class="btn o" style="width:100%" onclick="saveSettings()">Save settings</button>
  </div>
  <div class="card">
+  <h2>Products (<span id="pCount">0</span>)</h2>
+  <p style="font-size:13px;color:var(--muted);margin-top:0">These pop up when you type an item description. Add a price and it fills in automatically (you can still change it on each quote).</p>
+  <input id="pSearch" placeholder="🔍 Search products..." oninput="renderProducts()">
+  <div class="row" style="margin-top:8px"><input id="pNewName" placeholder="New product name" style="flex:2"><input id="pNewPrice" type="number" inputmode="decimal" placeholder="Price"></div>
+  <button class="btn l" style="width:100%;margin-top:8px" onclick="addProduct()">+ Add product</button>
+  <div id="pList" style="margin-top:10px;max-height:420px;overflow:auto"></div>
+ </div>
+ <div class="card">
   <h2>Backup</h2>
   <p style="font-size:13px;color:var(--muted);margin-top:0">Your records are stored only on this device, inside this browser. Download a backup regularly and keep it safe (e.g. send it to yourself on WhatsApp or email).</p>
   <div class="btns">
@@ -225,14 +256,15 @@ const LOGO="data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAUDBAQEAwUEB
 const K="gch_docs_v1",KS="gch_settings_v1";
 const DEF={name:"Golden City Hardware",addr:"Corner Herbert Chitepo & 4th Avenue, Bulawayo",phone:"078 248 3793",email:"",tax:"",vat:15.5,bank:"",
  qterms:"Prices are subject to change without notice. Quotation valid for the period stated above.",
- iterms:"Goods remain the property of Golden City Hardware until paid in full. Goods once sold are not returnable.",qn:1,inv:1};
-let S=Object.assign({},DEF,load(KS,{}));
+ iterms:"Goods remain the property of Golden City Hardware until paid in full. Goods once sold are not returnable.",qn:1,inv:1,products:[{"name": "1.5mm red cable", "price": ""}, {"name": "1.5mm black cable", "price": ""}, {"name": "1.5mm green earth cable", "price": ""}, {"name": "2.5mm red cable", "price": ""}, {"name": "2.5mm black cable", "price": ""}, {"name": "2.5mm green earth cable", "price": ""}, {"name": "4mm earth cable", "price": ""}, {"name": "6mm red cable", "price": ""}, {"name": "6mm black cable", "price": ""}, {"name": "10mm earth wire", "price": ""}, {"name": "16mm red cable", "price": ""}, {"name": "16mm black cable", "price": ""}, {"name": "0.75mm 3-core flex", "price": ""}, {"name": "Thimble and strap", "price": ""}, {"name": "4ft earth spike", "price": ""}, {"name": "Sprague tube (per metre)", "price": ""}, {"name": "Sprague connector", "price": ""}, {"name": "Bonding strap (per metre)", "price": ""}, {"name": "Dome cover", "price": ""}, {"name": "Double socket", "price": ""}, {"name": "4x4 double socket", "price": ""}, {"name": "Cooker unit", "price": ""}, {"name": "4x4 stove isolator", "price": ""}, {"name": "BC nylon lamp holder", "price": ""}, {"name": "6\" sphere fitting", "price": ""}, {"name": "BC 5W bulb", "price": ""}, {"name": "30W flood light", "price": ""}, {"name": "1 gang switch", "price": ""}, {"name": "2 gang switch", "price": ""}, {"name": "3 gang switch", "price": ""}, {"name": "1 gang two way switch", "price": ""}, {"name": "2 gang two way switch", "price": ""}, {"name": "3 gang two way switch", "price": ""}, {"name": "6A DIN rail MCB", "price": ""}, {"name": "16A DIN rail MCB", "price": ""}, {"name": "32A DIN rail MCB", "price": ""}, {"name": "63A DIN rail MCB", "price": ""}, {"name": "6A Chint MCB", "price": ""}, {"name": "16A Chint MCB", "price": ""}, {"name": "32A Chint MCB", "price": ""}, {"name": "63A Chint MCB", "price": ""}, {"name": "12 way flush DB (DIN rail)", "price": ""}, {"name": "20 way flush DB Chint", "price": ""}, {"name": "Single meter box", "price": ""}, {"name": "Single phase meter", "price": ""}, {"name": "10mm x 6mm crimping lug", "price": ""}, {"name": "2.5mm x 6mm crimping lug", "price": ""}, {"name": "6mm x 30mm verandah bolt", "price": ""}, {"name": "4mm x 30mm drywall screw", "price": ""}, {"name": "6x3 flush box", "price": ""}, {"name": "3x3 flush box", "price": ""}, {"name": "PVC round box", "price": ""}, {"name": "PVC round box lid", "price": ""}, {"name": "19mm PVC conduit", "price": ""}, {"name": "25mm PVC conduit", "price": ""}, {"name": "19mm PVC coupling", "price": ""}, {"name": "25mm PVC coupling", "price": ""}, {"name": "19mm PVC nipple", "price": ""}, {"name": "19mm steel saddle", "price": ""}, {"name": "25mm steel saddle", "price": ""}, {"name": "40x40 PVC trunking", "price": ""}, {"name": "50x50 PVC trunking", "price": ""}]};
+let S=Object.assign({},DEF,load(KS,{}));if(!Array.isArray(S.products))S.products=JSON.parse(JSON.stringify(DEF.products));
 let D=load(K,[]);
+const KC="gch_customers_v1";let C=load(KC,[]);
 let cur=null,type="quote",filter="all";
 const $=id=>document.getElementById(id);
 
 function load(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}}
-function persist(){try{localStorage.setItem(K,JSON.stringify(D));localStorage.setItem(KS,JSON.stringify(S))}catch(e){alert("Could not save on this device: "+e.message)}}
+function persist(){try{localStorage.setItem(K,JSON.stringify(D));localStorage.setItem(KS,JSON.stringify(S));localStorage.setItem(KC,JSON.stringify(C))}catch(e){alert("Could not save on this device: "+e.message)}}
 function toast(t){const e=$("toast");e.textContent=t;e.classList.add("show");setTimeout(()=>e.classList.remove("show"),1800)}
 function money(n,c){return (c?c+" ":"")+Number(n||0).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})}
 function esc(s){return String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
@@ -243,11 +275,12 @@ function numFor(t){return t==="quote"?"QT-"+String(S.qn).padStart(4,"0"):"INV-"+
 
 /* ---------- navigation ---------- */
 function go(v,fresh){
- ["Edit","List","View","Settings"].forEach(x=>$("v"+x).classList.add("hide"));
- ["tNew","tList","tSet"].forEach(x=>$(x).classList.remove("on"));
+ ["Edit","List","View","Settings","Customers"].forEach(x=>$("v"+x).classList.add("hide"));
+ ["tNew","tList","tSet","tCust"].forEach(x=>$(x).classList.remove("on"));
  if(v==="edit"){$("vEdit").classList.remove("hide");$("tNew").classList.add("on");if(fresh)newDoc()}
  if(v==="list"){$("vList").classList.remove("hide");$("tList").classList.add("on");renderList()}
  if(v==="view"){$("vView").classList.remove("hide");$("tList").classList.add("on")}
+ if(v==="customers"){$("vCustomers").classList.remove("hide");$("tCust").classList.add("on");renderCustomers()}
  if(v==="settings"){$("vSettings").classList.remove("hide");$("tSet").classList.add("on");loadSettings()}
  scrollTo(0,0);
 }
@@ -324,15 +357,15 @@ function saveDoc(view){
 }
 
 /* ---------- suggestions from history ---------- */
-function productPrices(){const m={};[...D].reverse().forEach(d=>d.items.forEach(i=>{if(i.desc)m[i.desc.toLowerCase()]=i.price}));return m}
+function productPrices(){const m={};[...D].reverse().forEach(d=>d.items.forEach(i=>{if(i.desc)m[i.desc.toLowerCase()]=i.price}));(S.products||[]).forEach(p=>{if(p.price!==""&&p.price!=null)m[p.name.toLowerCase()]=p.price});return m}
 function refreshLists(){
- const prods={},custs={};
+ const prods={},custs={};(S.products||[]).forEach(p=>prods[p.name.toLowerCase()]=p.name);C.forEach(c=>custs[c.name.toLowerCase()]=c.name);
  D.forEach(d=>{d.items.forEach(i=>{if(i.desc&&!prods[i.desc.toLowerCase()])prods[i.desc.toLowerCase()]=i.desc});if(!custs[d.cust.name.toLowerCase()])custs[d.cust.name.toLowerCase()]=d.cust.name});
  $("prodList").innerHTML=Object.values(prods).map(p=>`<option value="${esc(p)}">`).join("");
  $("custList").innerHTML=Object.values(custs).map(p=>`<option value="${esc(p)}">`).join("");
 }
 function fillCustomer(){
- const n=$("cName").value.trim().toLowerCase();const d=D.find(x=>x.cust.name.toLowerCase()===n);
+ const n=$("cName").value.trim().toLowerCase();const d=D.find(x=>x.cust.name.toLowerCase()===n)||(()=>{const c=C.find(x=>x.name.toLowerCase()===n);return c?{cust:c}:null})();
  if(d){if(!$("cPhone").value)$("cPhone").value=d.cust.phone;if(!$("cEmail").value)$("cEmail").value=d.cust.email;if(!$("cAddr").value)$("cAddr").value=d.cust.addr}
 }
 
@@ -480,19 +513,93 @@ async function sharePng(){
  window.open("https://wa.me/"+ph+"?text="+encodeURIComponent(msg),"_blank");
 }
 
+
+/* ---------- products ---------- */
+function renderProducts(){
+ const q=$("pSearch").value.trim().toLowerCase();const P=S.products||[];$("pCount").textContent=P.length;
+ $("pList").innerHTML=P.map((p,i)=>({p,i})).filter(x=>!q||x.p.name.toLowerCase().includes(q)).map(({p,i})=>
+  `<div class="prow"><span>${esc(p.name)}</span><input type="number" inputmode="decimal" placeholder="Price" value="${p.price}" onchange="setPrice(${i},this.value)"><button onclick="delProduct(${i})">×</button></div>`).join("")||'<div class="empty">No products found</div>';
+}
+function setPrice(i,v){S.products[i].price=v===""?"":parseFloat(v);persist();refreshLists();toast("Price saved")}
+function delProduct(i){if(!confirm("Remove "+S.products[i].name+"?"))return;S.products.splice(i,1);persist();renderProducts();refreshLists()}
+function addProduct(){
+ const n=$("pNewName").value.trim();if(!n){$("pNewName").focus();return}
+ if(S.products.some(p=>p.name.toLowerCase()===n.toLowerCase())){alert("That product is already in the list.");return}
+ const v=$("pNewPrice").value;S.products.push({name:n,price:v===""?"":parseFloat(v)});S.products.sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));
+ $("pNewName").value="";$("pNewPrice").value="";persist();renderProducts();refreshLists();toast("Product added");
+}
+
+/* ---------- customers ---------- */
+function normPhone(p){let d=String(p||"").replace(/[^\d+]/g,"");if(d.startsWith("+"))d=d.slice(1);if(d.startsWith("00"))d=d.slice(2);if(d.startsWith("0"))d="263"+d.slice(1);return d}
+function upsertCustomers(list){
+ let added=0,updated=0;
+ list.forEach(n=>{
+  n.name=(n.name||"").trim();n.phone=(n.phone||"").trim();if(!n.name&&!n.phone)return;if(!n.name)n.name=n.phone;
+  const np=normPhone(n.phone);
+  const ex=C.find(c=>(np&&normPhone(c.phone)===np)||(!np&&!c.phone&&c.name.toLowerCase()===n.name.toLowerCase())||(c.name.toLowerCase()===n.name.toLowerCase()&&(!c.phone||!np)));
+  if(ex){if(!ex.phone&&n.phone)ex.phone=n.phone;if(!ex.email&&n.email)ex.email=n.email;if(!ex.addr&&n.addr)ex.addr=n.addr;updated++}
+  else{C.push({name:n.name,phone:n.phone,email:n.email||"",addr:n.addr||""});added++}
+ });
+ C.sort((a,b)=>a.name.localeCompare(b.name));persist();refreshLists();renderCustomers();
+ return{added,updated};
+}
+function renderCustomers(){
+ $("cCount").textContent=C.length;
+ const q=$("cSearch").value.trim().toLowerCase(),qd=q.replace(/\D/g,"");
+ const rows=C.map((c,i)=>({c,i})).filter(({c})=>!q||c.name.toLowerCase().includes(q)||(qd&&normPhone(c.phone).includes(qd.replace(/^0/,""))));
+ const shown=rows.slice(0,200);
+ $("cList").innerHTML=shown.length?shown.map(({c,i})=>`<div class="doc"><div class="m" onclick="quoteFor(${i})"><b>${esc(c.name)}</b><small>${esc(c.phone||"No phone")}</small></div>
+  <button class="btn sm o" onclick="quoteFor(${i})">Quote</button><button class="btn sm l" style="color:var(--red)" onclick="delCustomer(${i})">×</button></div>`).join("")+(rows.length>200?`<div class="empty">Showing 200 of ${rows.length} – search to find more</div>`:"")
+  :`<div class="empty">No customers yet.<br>Import your phone contacts or add one above.</div>`;
+}
+function quoteFor(i){const c=C[i];go("edit",true);$("cName").value=c.name;$("cPhone").value=c.phone||"";$("cEmail").value=c.email||"";$("cAddr").value=c.addr||""}
+function delCustomer(i){if(!confirm("Remove "+C[i].name+" from customers?"))return;C.splice(i,1);persist();renderCustomers();refreshLists()}
+function addCustomer(){const n=$("ncName").value.trim();if(!n){$("ncName").focus();return}const r=upsertCustomers([{name:n,phone:$("ncPhone").value}]);$("ncName").value="";$("ncPhone").value="";toast(r.added?"Customer added":"Already in your customers")}
+async function pickContacts(){
+ try{
+  const sup=await navigator.contacts.getProperties();const props=["name","tel","email","address"].filter(p=>sup.includes(p));
+  const res=await navigator.contacts.select(props,{multiple:true});if(!res.length)return;
+  const r=upsertCustomers(res.map(x=>({name:(x.name||[])[0],phone:(x.tel||[])[0],email:(x.email||[])[0],addr:x.address&&x.address[0]?[x.address[0].addressLine&&x.address[0].addressLine.join(" "),x.address[0].city].filter(Boolean).join(", "):""})));
+  toast(r.added+" added, "+r.updated+" already there");
+ }catch(e){alert("Could not open contacts: "+e.message)}
+}
+function importVcf(inp){
+ const f=inp.files[0];if(!f)return;const rd=new FileReader();
+ rd.onload=()=>{
+  const txt=String(rd.result).replace(/\r\n[ \t]/g,"").replace(/\n[ \t]/g,"");const out=[];
+  txt.split(/BEGIN:VCARD/i).slice(1).forEach(card=>{
+   const c={};card.split(/\r?\n/).forEach(l=>{
+    const m=l.match(/^(?:item\d+\.)?([A-Z]+)[^:]*:(.*)$/i);if(!m)return;const k=m[1].toUpperCase(),v=m[2].replace(/\\,/g,",").replace(/\\;/g,";").trim();
+    if(k==="FN"&&v)c.name=v;
+    if(k==="N"&&!c.nameN){const p=v.split(";");c.nameN=[p[1],p[0]].filter(Boolean).join(" ")}
+    if(k==="TEL"&&!c.phone&&v)c.phone=v;
+    if(k==="EMAIL"&&!c.email)c.email=v;
+    if(k==="ADR"&&!c.addr)c.addr=v.split(";").filter(Boolean).join(", ");
+   });
+   if(!c.name)c.name=c.nameN;out.push(c);
+  });
+  if(!out.length){alert("No contacts found in that file.");return}
+  const r=upsertCustomers(out);toast(r.added+" added, "+r.updated+" already there");
+ };
+ rd.readAsText(f);inp.value="";
+}
+(function(){
+ if("contacts" in navigator&&"select" in navigator.contacts){$("btnPick").classList.remove("hide");$("pickHelp").textContent="Tip: in the contacts screen you can tick many people at once (or tap the menu to select all)."}
+ else $("pickHelp").textContent="This phone doesn't allow picking contacts from inside an app. Export your contacts as a .vcf file from your Contacts app, then import that file here.";
+})();
 /* ---------- settings & backup ---------- */
 const SF={sName:"name",sAddr:"addr",sPhone:"phone",sEmail:"email",sTax:"tax",sVat:"vat",sBank:"bank",sQTerms:"qterms",sITerms:"iterms",sQn:"qn",sIn:"inv"};
-function loadSettings(){for(const k in SF)$(k).value=S[SF[k]];$("stats").textContent=D.filter(d=>d.type==="quote").length+" quotations, "+D.filter(d=>d.type==="invoice").length+" invoices saved on this device."}
+function loadSettings(){renderProducts();for(const k in SF)$(k).value=S[SF[k]];$("stats").textContent=D.filter(d=>d.type==="quote").length+" quotations, "+D.filter(d=>d.type==="invoice").length+" invoices, "+C.length+" customers saved on this device."}
 function saveSettings(){for(const k in SF){let v=$(k).value;if(["vat","qn","inv"].includes(SF[k]))v=parseFloat(v)||0;S[SF[k]]=v}persist();toast("Settings saved")}
 function backup(){
- const blob=new Blob([JSON.stringify({settings:S,docs:D},null,1)],{type:"application/json"});
+ const blob=new Blob([JSON.stringify({settings:S,docs:D,customers:C},null,1)],{type:"application/json"});
  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="GoldenCity-backup-"+today()+".json";a.click();toast("Backup downloaded");
 }
 function restore(inp){
  const f=inp.files[0];if(!f)return;const r=new FileReader();
  r.onload=()=>{try{const j=JSON.parse(r.result);if(!Array.isArray(j.docs))throw 0;
   if(!confirm("Replace current records with this backup ("+j.docs.length+" documents)?"))return;
-  D=j.docs;S=Object.assign({},DEF,j.settings||{});persist();loadSettings();toast("Backup restored")}catch(e){alert("That file is not a valid backup.")}};
+  D=j.docs;if(Array.isArray(j.customers))C=j.customers;S=Object.assign({},DEF,j.settings||{});if(!Array.isArray(S.products))S.products=DEF.products;persist();loadSettings();toast("Backup restored")}catch(e){alert("That file is not a valid backup.")}};
  r.readAsText(f);inp.value="";
 }
 
