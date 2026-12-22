@@ -263,7 +263,7 @@ const KC="gch_customers_v1";let C=load(KC,[]);
 let cur=null,type="quote",filter="all";
 const $=id=>document.getElementById(id);
 
-function load(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}}
+function load(k,d){try{var v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}}
 function persist(){try{localStorage.setItem(K,JSON.stringify(D));localStorage.setItem(KS,JSON.stringify(S));localStorage.setItem(KC,JSON.stringify(C))}catch(e){alert("Could not save on this device: "+e.message)}}
 function toast(t){const e=$("toast");e.textContent=t;e.classList.add("show");setTimeout(()=>e.classList.remove("show"),1800)}
 function money(n,c){return (c?c+" ":"")+Number(n||0).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})}
@@ -604,7 +604,7 @@ function restore(inp){
 }
 
 newDoc();
-if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js");
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(function(r){r.update()}).catch(function(){});
 </script>
 </body>
 </html>

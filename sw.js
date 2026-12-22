@@ -1,4 +1,4 @@
-const C="gch-v4",F=["./","index.html","manifest.json","icon-192.png","icon-512.png"];
+const C="gch-v5",F=["./","index.html","manifest.json","icon-192.png","icon-512.png"];
 self.addEventListener("install",e=>{e.waitUntil(caches.open(C).then(c=>Promise.all(F.map(f=>fetch(f,{cache:"reload"}).then(r=>r.ok&&c.put(f,clean(r))).catch(()=>{})))));self.skipWaiting()});
 self.addEventListener("activate",e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
 // iPhone refuses pages that a service worker returns after a redirect, so rebuild them as plain responses
